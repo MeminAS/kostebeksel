@@ -141,7 +141,9 @@ class proje extends JFrame {
                         resimler[index].setIcon(null);
                         sayac++;
                         skor.setText("Skor: " + sayac);
-                        int yeni = rnd.nextInt(9);
+                        // Köstebek aynı kareye tekrar çıkmasın: yoksa vuruş algılanmamış gibi görünür
+                        int yeni = rnd.nextInt(8);
+                        if (yeni >= index) yeni++;
                         resimler[yeni].setIcon(kost);
                     }
                 }
