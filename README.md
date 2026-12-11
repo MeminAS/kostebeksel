@@ -23,10 +23,10 @@ Bu komutları, üç dosyanın da (`proje.java`, `arkaplan.png`, `images.jpg`) bu
 ## Ekranlar
 - **Ana Ekran:** İsim girme ve "OYUNU BAŞLAT" / "İSTATİSTİK" seçenekleri
 - **Oyun Ekranı:** 3x3 ızgarada beliren köstebeğe tıklayarak skor toplama
-- **İstatistik Ekranı:** En yüksek skorları görüntüleme ve silme
+- **İstatistik Ekranı:** Önceki oyuncuların skorlarını görüntüleme ve silme (webde en yüksek skorlar sıralı)
 
-## Kurallar
-- Sadece köstebeğe vur. Köstebeğin yanında başka hayvanlar da çıkar (webde 🐰 🐱 🐥 🐸 🐶 🐷, Java sürümünde kedi).
+## Kurallar (web sürümü)
+- Sadece köstebeğe vur. Köstebeğin yanında başka hayvanlar da çıkar (🐰 🐱 🐥 🐸 🐶 🐷).
 - Başka bir hayvana basarsan **oyunu kaybedersin**; o ana kadarki skorun kaydedilir.
 - Skor arttıkça ekrandaki diğer hayvan sayısı artar: 5 skora kadar 1, 15'e kadar 2, sonra 3.
 
@@ -61,4 +61,4 @@ Notlar:
 - Herkes sadece kendi cihazından gönderdiği skoru silebilir; listede kendi skorların sarı görünür.
 - İnternet yokken biten oyunun skoru telefonda bekletilir ve bağlantı gelince gönderilir.
 - Giriş sistemi olmadığı için adresi bilen biri tabloya elle sahte skor yazabilir; kurallar sadece biçimi kontrol eder.
-- Java sürümü skorları yine sadece açık olduğu sürece kendi içinde tutar.
+- Java sürümü değişmedi: başka hayvan çıkmaz, skorları sadece açık olduğu sürece kendi içinde tutar.
