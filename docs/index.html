@@ -54,15 +54,6 @@
   ul { list-style: none; padding: 0; margin: 0 0 16px; max-height: 45vh; overflow-y: auto; }
   li { font-weight: bold; font-size: 17px; padding: 8px 0; border-bottom: 1px solid rgba(0,0,0,.15); }
   .bos { color: #555; font-weight: normal; }
-  .delik .hayvan { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(34px, 14vw, 64px); line-height: 1; pointer-events: none; animation: cik .12s ease-out; }
-  .delik.yanlis { background: rgba(255,0,0,.55); border-color: #b00; }
-  .izgara.bitti .delik { cursor: default; }
-  .kural { font-size: 14px; color: #333; margin: 0 0 12px; }
-  #sonuc { display: none; margin-bottom: 12px; }
-  #sonuc.goster { display: block; }
-  #sonucYazi { font-size: 20px; font-weight: bold; color: #b00; margin: 0 0 12px; }
-  .ozet { font-size: 15px; color: #333; margin: 0 0 12px; }
-  li.benim { background: rgba(255,215,0,.35); border-radius: 6px; }
 </style>
 </head>
 <body>
@@ -75,7 +66,6 @@
     <button id="kaydetBtn">KAYDET</button>
   </div>
   <p id="kaydetBilgi" class="bilgi"></p>
-  <p class="kural">Sadece köstebeğe vur! Başka bir hayvana basarsan kaybedersin.</p>
   <button id="baslatBtn" class="genis">OYUNU BAŞLAT</button>
   <button id="istatistikBtn" class="genis">İSTATİSTİK</button>
 </section>
@@ -87,18 +77,12 @@
     <span id="skor">Skor: 0</span>
   </div>
   <div id="izgara" class="izgara"></div>
-  <div id="sonuc">
-    <p id="sonucYazi"></p>
-    <button id="tekrarBtn" class="genis">TEKRAR OYNA</button>
-    <button id="sonucIstatistikBtn" class="genis">İSTATİSTİK</button>
-  </div>
   <button id="bitirBtn" class="genis">OYUNU BİTİR</button>
 </section>
 
 <!-- İSTATİSTİK EKRANI -->
 <section id="istatistikEkran" class="ekran">
   <h2>İSTATİSTİK</h2>
-  <p id="ozet" class="ozet"></p>
   <ul id="liste"></ul>
   <div class="satir">
     <input id="silIsim" type="text" placeholder="Silinecek isim" autocomplete="off">
@@ -110,33 +94,14 @@
 
 <script>
   const $ = id => document.getElementById(id);
-
-  // ===== ORTAK (HERKESE AÇIK) SKOR TABLOSU =====
-  // Firebase Realtime Database adresini buraya yaz (README'deki adımlara bak), örnek:
-  // "https://kostebeksel-default-rtdb.europe-west1.firebasedatabase.app"
-  // Boş kalırsa skorlar eskisi gibi sadece bu cihazda tutulur.
-  const ORTAK_SKOR_URL = "";
-
-  const KAYIT = "kostebek_skorlar";       // bu cihazdaki skorlar
-  const BENIM = "kostebek_benim";         // bu cihazdan ortak tabloya gönderilen kayıtların id'leri
-  const BEKLEYEN = "kostebek_bekleyen";   // internet yokken ortak tabloya gönderilemeyen skorlar
-  const GOSTERILEN = 20;                  // istatistikte gösterilen en iyi skor sayısı
-
-  const ortakMi = () => ORTAK_SKOR_URL.trim() !== "";
-  const ortakAdres = yol => ORTAK_SKOR_URL.trim().replace(/\/+$/, "") + yol;
-
-  const oku = (anahtar, varsayilan) => {
-    try { const v = JSON.parse(localStorage.getItem(anahtar)); return v == null ? varsayilan : v; } catch (e) { return varsayilan; }
-  };
-  const yaz = (anahtar, deger) => { try { localStorage.setItem(anahtar, JSON.stringify(deger)); } catch (e) {} };
+  const KAYIT = "kostebek_skorlar";
 
   let oyuncuAdi = "";
   let sayac = 0;
   // isimler ve skorlar telefonda kalıcı olsun diye localStorage'da tutulur
-  let kayitlar = oku(KAYIT, []);
-  let benimIdler = oku(BENIM, []);
-  let bekleyenler = oku(BEKLEYEN, []);
-  const sakla = () => yaz(KAYIT, kayitlar);
+  let kayitlar = [];
+  try { kayitlar = JSON.parse(localStorage.getItem(KAYIT)) || []; } catch (e) { kayitlar = []; }
+  const sakla = () => { try { localStorage.setItem(KAYIT, JSON.stringify(kayitlar)); } catch (e) {} };
 
   function ekranGoster(id) {
     document.querySelectorAll(".ekran").forEach(e => e.classList.remove("aktif"));
@@ -150,17 +115,13 @@
   };
   $("isim").addEventListener("keydown", e => { if (e.key === "Enter") { $("kaydetBtn").click(); $("isim").blur(); } });
   $("baslatBtn").onclick = oyunuBaslat;
-  $("istatistikBtn").onclick = istatistigeGit;
+  $("istatistikBtn").onclick = () => { listeyiCiz(); ekranGoster("istatistikEkran"); };
 
   // OYUN KISMI
   const izgara = $("izgara");
   const delikler = [];
   const kost = new Image(); kost.src = "images.jpg"; kost.alt = "köstebek";
-  // Köstebek olmayan hayvanlar: bunlara basınca oyun biter
-  const HAYVANLAR = ["🐰", "🐱", "🐥", "🐸", "🐶", "🐷"];
   let aktifDelik = -1;
-  let hucreler = new Array(9).fill(null); // "kostebek" | "hayvan" | null
-  let oyunBitti = true;
 
   for (let i = 0; i < 9; i++) {
     const d = document.createElement("div");
@@ -170,31 +131,13 @@
     delikler.push(d);
   }
 
-  // Skor arttıkça ekrandaki diğer hayvan sayısı artar: 1, sonra 2, sonra 3
-  const hayvanSayisi = () => (sayac < 5 ? 1 : sayac < 15 ? 2 : 3);
-
   function kostebekKoy(i) {
-    delikler.forEach(d => { d.innerHTML = ""; d.classList.remove("yanlis"); });
-    hucreler = new Array(9).fill(null);
+    delikler.forEach(d => d.innerHTML = "");
     aktifDelik = i;
-    hucreler[i] = "kostebek";
     delikler[i].appendChild(kost.cloneNode());
-
-    const boslar = [];
-    for (let j = 0; j < 9; j++) if (j !== i) boslar.push(j);
-    for (let n = 0; n < hayvanSayisi(); n++) {
-      const j = boslar.splice(Math.floor(Math.random() * boslar.length), 1)[0];
-      hucreler[j] = "hayvan";
-      const h = document.createElement("span");
-      h.className = "hayvan";
-      h.textContent = HAYVANLAR[Math.floor(Math.random() * HAYVANLAR.length)];
-      delikler[j].appendChild(h);
-    }
   }
 
   function vur(i) {
-    if (oyunBitti) return;
-    if (hucreler[i] === "hayvan") { kaybet(i); return; }
     if (i !== aktifDelik) return;
     sayac++;
     $("skor").textContent = "Skor: " + sayac;
@@ -207,203 +150,52 @@
 
   function oyunuBaslat() {
     sayac = 0;
-    oyunBitti = false;
     $("skor").textContent = "Skor: 0";
     $("oyuncu").textContent = oyuncuAdi ? "Oyuncu: " + oyuncuAdi : "";
-    $("sonuc").classList.remove("goster");
-    $("bitirBtn").style.display = "";
-    izgara.classList.remove("bitti");
     kostebekKoy(Math.floor(Math.random() * 9));
     ekranGoster("oyunEkran");
   }
 
-  // Yanlış hayvana basınca oyun biter, skor kaydedilir
-  function kaybet(i) {
-    oyunBitti = true;
-    delikler[i].classList.add("yanlis");
-    izgara.classList.add("bitti");
-    if (navigator.vibrate) navigator.vibrate([80, 60, 160]);
-    const skor = sayac;
-    skoruKaydet(skor);
-    sayac = 0;
-    $("sonucYazi").textContent = "Yanlış hayvan! Kaybettin. Skorun: " + skor;
-    $("bitirBtn").style.display = "none";
-    $("sonuc").classList.add("goster");
-  }
-  $("tekrarBtn").onclick = oyunuBaslat;
-  $("sonucIstatistikBtn").onclick = istatistigeGit;
-
   // Java'daki "pencereyi kapatınca kaydetme" yerine: OYUNU BİTİR
   $("bitirBtn").onclick = () => {
-    if (!oyunBitti) skoruKaydet(sayac);
-    oyunBitti = true;
+    kayitlar.push({ isim: oyuncuAdi, skor: sayac });
+    sakla();
     sayac = 0;
-    istatistigeGit();
+    listeyiCiz();
+    ekranGoster("istatistikEkran");
   };
 
-  // ===== SKOR KAYDETME =====
-  function skoruKaydet(skor) {
-    const kayit = { isim: oyuncuAdi, skor: skor, zaman: Date.now() };
-    if (!ortakMi()) { kayitlar.push({ isim: kayit.isim, skor: kayit.skor }); sakla(); return; }
-    bekleyenler.push(kayit);
-    yaz(BEKLEYEN, bekleyenler);
-    bekleyenleriGonder();
-  }
-
-  let gonderiliyor = null;
-  function bekleyenleriGonder() {
-    if (!ortakMi()) return Promise.resolve();
-    if (gonderiliyor) return gonderiliyor;
-    gonderiliyor = (async () => {
-      while (bekleyenler.length) {
-        const kayit = bekleyenler[0];
-        const cevap = await fetch(ortakAdres("/skorlar.json"), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(kayit)
-        });
-        if (!cevap.ok) throw new Error("Gönderilemedi: " + cevap.status);
-        const sonuc = await cevap.json();
-        if (sonuc && sonuc.name) { benimIdler.push(sonuc.name); yaz(BENIM, benimIdler); }
-        bekleyenler.shift();
-        yaz(BEKLEYEN, bekleyenler);
-      }
-    })().catch(() => {}).finally(() => { gonderiliyor = null; });
-    return gonderiliyor;
-  }
-
-  // ===== İSTATİSTİK =====
-  let ortakKayitlar = []; // { id, isim, skor }
-
-  function istatistigeGit() {
-    $("silBilgi").textContent = "";
-    ekranGoster("istatistikEkran");
-    listeyiCiz();
-  }
-
-  async function ortakSkorlariGetir() {
-    // En yüksek skorlar (Firebase'de "skor" için indeks varsa sunucu sıralar)
-    let cevap = await fetch(ortakAdres('/skorlar.json?orderBy="skor"&limitToLast=' + GOSTERILEN));
-    if (cevap.status === 400) cevap = await fetch(ortakAdres("/skorlar.json")); // indeks tanımlı değilse hepsini al
-    if (!cevap.ok) throw new Error("Okunamadı: " + cevap.status);
-    const veri = (await cevap.json()) || {};
-    const liste = Object.keys(veri).map(id => ({ id, isim: String(veri[id].isim || ""), skor: Number(veri[id].skor) || 0 }));
-    // Toplam oyun sayısı (sadece anahtarlar gelir, hafif bir istek)
-    let toplam = liste.length;
-    try {
-      const say = await fetch(ortakAdres("/skorlar.json?shallow=true"));
-      if (say.ok) toplam = Object.keys((await say.json()) || {}).length;
-    } catch (e) {}
-    return { liste, toplam };
-  }
-
-  function satirlariYaz(liste, benimMi) {
+  // İSTATİSTİK
+  function listeyiCiz() {
     const ul = $("liste");
     ul.innerHTML = "";
-    if (liste.length === 0) {
+    if (kayitlar.length === 0) {
       const li = document.createElement("li");
       li.className = "bos"; li.textContent = "Henüz skor yok.";
       ul.appendChild(li);
       return;
     }
-    liste.forEach((k, sira) => {
+    kayitlar.forEach(k => {
       const li = document.createElement("li");
-      li.textContent = (sira + 1) + ". " + (k.isim || "(isimsiz)") + " - " + k.skor + " köstebek";
-      if (benimMi(k)) li.classList.add("benim");
+      li.textContent = k.isim + " - " + k.skor + " köstebek";
       ul.appendChild(li);
     });
   }
 
-  const enIyiler = liste => liste.slice().sort((a, b) => b.skor - a.skor).slice(0, GOSTERILEN);
-
-  function yerelListeyiCiz(not) {
-    const sirali = enIyiler(kayitlar);
-    const enYuksek = sirali.length ? sirali[0].skor : 0;
-    $("ozet").textContent = (not ? not + " " : "") + "Bu cihazda " + kayitlar.length + " oyun, en yüksek skor " + enYuksek + ".";
-    satirlariYaz(sirali, () => false);
-  }
-
-  let cizimNo = 0;
-  async function listeyiCiz() {
-    if (!ortakMi()) { yerelListeyiCiz(""); return; }
-    const no = ++cizimNo;
-    $("ozet").textContent = "Herkesin skorları yükleniyor...";
-    try {
-      await bekleyenleriGonder();
-      const { liste, toplam } = await ortakSkorlariGetir();
-      if (no !== cizimNo) return;
-      ortakKayitlar = enIyiler(liste);
-      const enYuksek = ortakKayitlar.length ? ortakKayitlar[0].skor : 0;
-      let ozet = "Herkesin skorları: toplam " + toplam + " oyun, en yüksek skor " + enYuksek + ".";
-      if (bekleyenler.length) ozet += " Gönderilmeyi bekleyen " + bekleyenler.length + " skorun var.";
-      $("ozet").textContent = ozet;
-      satirlariYaz(ortakKayitlar, k => benimIdler.includes(k.id));
-    } catch (e) {
-      if (no !== cizimNo) return;
-      ortakKayitlar = [];
-      $("ozet").textContent = "Herkesin skorlarına şu an ulaşılamadı.";
-      satirlariYaz([], () => false);
-    }
-  }
-
-  $("silBtn").onclick = async () => {
-    const aranan = $("silIsim").value.trim();
-    if (!ortakMi()) {
-      const indeks = kayitlar.findIndex(k => k.isim === aranan);
-      if (indeks !== -1) {
-        kayitlar.splice(indeks, 1);
-        sakla();
-        listeyiCiz();
-        $("silIsim").value = "";
-        $("silBilgi").textContent = "Silindi: " + (aranan || "(isimsiz)");
-      } else {
-        $("silBilgi").textContent = "Bu isim listede yok.";
-      }
-      return;
-    }
-    // Ortak tabloda herkes sadece kendi cihazından gönderdiği skoru silebilir
-    const bekleyenIndeks = bekleyenler.findIndex(k => k.isim === aranan);
-    if (bekleyenIndeks !== -1) {
-      bekleyenler.splice(bekleyenIndeks, 1);
-      yaz(BEKLEYEN, bekleyenler);
+  $("silBtn").onclick = () => {
+    const aranan = $("silIsim").value;
+    const indeks = kayitlar.findIndex(k => k.isim === aranan);
+    if (indeks !== -1) {
+      kayitlar.splice(indeks, 1);
+      sakla();
+      listeyiCiz();
       $("silIsim").value = "";
       $("silBilgi").textContent = "Silindi: " + (aranan || "(isimsiz)");
-      listeyiCiz();
-      return;
-    }
-    try {
-      // Bu cihazdan gönderilen kayıtlar arasında bu isimde olanı bul (en iyi 20'de olmasa da)
-      const benimKayitlar = await Promise.all(benimIdler.map(async id => {
-        const c = await fetch(ortakAdres("/skorlar/" + encodeURIComponent(id) + ".json"));
-        if (!c.ok) throw new Error();
-        const v = await c.json();
-        return v ? { id, isim: String(v.isim || "") } : null;
-      }));
-      // Başkası tarafından zaten silinmiş kayıtları listeden çıkar
-      benimIdler = benimKayitlar.filter(Boolean).map(k => k.id);
-      yaz(BENIM, benimIdler);
-      const kayit = benimKayitlar.find(k => k && k.isim === aranan);
-      if (!kayit) {
-        $("silBilgi").textContent = ortakKayitlar.some(k => k.isim === aranan)
-          ? "Sadece bu cihazdan kaydettiğin skorları silebilirsin."
-          : "Bu isim listede yok.";
-        return;
-      }
-      const cevap = await fetch(ortakAdres("/skorlar/" + encodeURIComponent(kayit.id) + ".json"), { method: "DELETE" });
-      if (!cevap.ok) throw new Error();
-      benimIdler = benimIdler.filter(id => id !== kayit.id);
-      yaz(BENIM, benimIdler);
-      $("silIsim").value = "";
-      $("silBilgi").textContent = "Silindi: " + (aranan || "(isimsiz)");
-      listeyiCiz();
-    } catch (e) {
-      $("silBilgi").textContent = "Silinemedi, internet bağlantını kontrol et.";
+    } else {
+      $("silBilgi").textContent = "Bu isim listede yok.";
     }
   };
   $("geriBtn").onclick = () => { $("silBilgi").textContent = ""; ekranGoster("anaEkran"); };
-
-  // Sayfa açılınca, önceden gönderilemeyen skorları göndermeyi dene
-  bekleyenleriGonder();
 </script>
 </body>
 </html>
