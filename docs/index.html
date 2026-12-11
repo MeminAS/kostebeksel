@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#3b2a1a">
+<title>KÖSTEBEK OYUNU</title>
+<meta name="claude:search" content="Telefonda ve bilgisayarda oynanan köstebek vurma oyunu. 3x3 ızgarada beliren köstebeğe dokunarak skor toplanır, isim kaydedilir ve istatistik ekranında skorlar listelenir. Whack-a-mole tarzı mini oyun.">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    background: #222 url("arkaplan.png") center / cover no-repeat fixed;
+    color: #000;
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100dvh; padding: 16px;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  }
+  .ekran {
+    display: none; width: 100%; max-width: 420px;
+    background: rgba(255,255,255,0.82); border-radius: 18px;
+    padding: 24px 20px; box-shadow: 0 8px 30px rgba(0,0,0,.35);
+    text-align: center;
+  }
+  .ekran.aktif { display: block; }
+  h1 { margin: 0 0 20px; font-size: 30px; line-height: 1.15; letter-spacing: 1px; }
+  h2 { margin: 0 0 16px; font-size: 22px; }
+  .satir { display: flex; gap: 8px; margin-bottom: 12px; }
+  input[type=text] {
+    flex: 1; min-width: 0; font-size: 18px; padding: 12px;
+    border: 2px solid #888; border-radius: 10px; user-select: text; -webkit-user-select: text;
+  }
+  button {
+    font: bold 17px Arial, sans-serif; color: red; background: #f2f2f2;
+    border: 2px solid #999; border-radius: 10px; padding: 12px 14px; cursor: pointer;
+  }
+  button:active { transform: scale(.97); background: #ddd; }
+  button.genis { width: 100%; margin-bottom: 12px; }
+  .bilgi { min-height: 20px; font-size: 15px; margin: 0 0 12px; color: #333; }
+  .ust { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  #skor { font-size: 22px; font-weight: bold; }
+  #oyuncu { font-size: 15px; color: #333; }
+  .izgara {
+    display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); grid-template-rows: repeat(3, minmax(0,1fr)); gap: 6px;
+    width: 100%; max-width: 330px; margin: 0 auto 18px; aspect-ratio: 1;
+  }
+  .delik {
+    border: 2px solid #000; border-radius: 8px; background: rgba(255,255,255,.25);
+    position: relative; overflow: hidden; cursor: pointer; min-height: 0;
+  }
+  .delik img { position: absolute; inset: 4%; width: 92%; height: 92%; object-fit: cover; border-radius: 6px; pointer-events: none; animation: cik .12s ease-out; }
+  @keyframes cik { from { transform: translateY(40%) scale(.7); } to { transform: none; } }
+  ul { list-style: none; padding: 0; margin: 0 0 16px; max-height: 45vh; overflow-y: auto; }
+  li { font-weight: bold; font-size: 17px; padding: 8px 0; border-bottom: 1px solid rgba(0,0,0,.15); }
+  .bos { color: #555; font-weight: normal; }
+</style>
+</head>
+<body>
+
+<!-- ANA EKRAN -->
+<section id="anaEkran" class="ekran aktif">
+  <h1>KÖSTEBEK<br>OYUNU</h1>
+  <div class="satir">
+    <input id="isim" type="text" placeholder="İsmini yaz" maxlength="20" autocomplete="off">
+    <button id="kaydetBtn">KAYDET</button>
+  </div>
+  <p id="kaydetBilgi" class="bilgi"></p>
+  <button id="baslatBtn" class="genis">OYUNU BAŞLAT</button>
+  <button id="istatistikBtn" class="genis">İSTATİSTİK</button>
+</section>
+
+<!-- OYUN EKRANI -->
+<section id="oyunEkran" class="ekran">
+  <div class="ust">
+    <span id="oyuncu"></span>
+    <span id="skor">Skor: 0</span>
+  </div>
+  <div id="izgara" class="izgara"></div>
+  <button id="bitirBtn" class="genis">OYUNU BİTİR</button>
+</section>
+
+<!-- İSTATİSTİK EKRANI -->
+<section id="istatistikEkran" class="ekran">
+  <h2>İSTATİSTİK</h2>
+  <ul id="liste"></ul>
+  <div class="satir">
+    <input id="silIsim" type="text" placeholder="Silinecek isim" autocomplete="off">
+    <button id="silBtn">SİL</button>
+  </div>
+  <p id="silBilgi" class="bilgi"></p>
+  <button id="geriBtn" class="genis">ANA EKRAN</button>
+</section>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const KAYIT = "kostebek_skorlar";
+
+  let oyuncuAdi = "";
+  let sayac = 0;
+  // isimler ve skorlar telefonda kalıcı olsun diye localStorage'da tutulur
+  let kayitlar = [];
+  try { kayitlar = JSON.parse(localStorage.getItem(KAYIT)) || []; } catch (e) { kayitlar = []; }
+  const sakla = () => { try { localStorage.setItem(KAYIT, JSON.stringify(kayitlar)); } catch (e) {} };
+
+  function ekranGoster(id) {
+    document.querySelectorAll(".ekran").forEach(e => e.classList.remove("aktif"));
+    $(id).classList.add("aktif");
+  }
+
+  // ANA EKRAN
+  $("kaydetBtn").onclick = () => {
+    oyuncuAdi = $("isim").value.trim();
+    $("kaydetBilgi").textContent = oyuncuAdi ? "Kaydedildi: " + oyuncuAdi : "İsim boş, isimsiz oynayacaksın.";
+  };
+  $("isim").addEventListener("keydown", e => { if (e.key === "Enter") { $("kaydetBtn").click(); $("isim").blur(); } });
+  $("baslatBtn").onclick = oyunuBaslat;
+  $("istatistikBtn").onclick = () => { listeyiCiz(); ekranGoster("istatistikEkran"); };
+
+  // OYUN KISMI
+  const izgara = $("izgara");
+  const delikler = [];
+  const kost = new Image(); kost.src = "images.jpg"; kost.alt = "köstebek";
+  let aktifDelik = -1;
+
+  for (let i = 0; i < 9; i++) {
+    const d = document.createElement("div");
+    d.className = "delik";
+    d.addEventListener("pointerdown", e => { e.preventDefault(); vur(i); });
+    izgara.appendChild(d);
+    delikler.push(d);
+  }
+
+  function kostebekKoy(i) {
+    delikler.forEach(d => d.innerHTML = "");
+    aktifDelik = i;
+    delikler[i].appendChild(kost.cloneNode());
+  }
+
+  function vur(i) {
+    if (i !== aktifDelik) return;
+    sayac++;
+    $("skor").textContent = "Skor: " + sayac;
+    if (navigator.vibrate) navigator.vibrate(30);
+    kostebekKoy(Math.floor(Math.random() * 9));
+  }
+
+  function oyunuBaslat() {
+    sayac = 0;
+    $("skor").textContent = "Skor: 0";
+    $("oyuncu").textContent = oyuncuAdi ? "Oyuncu: " + oyuncuAdi : "";
+    kostebekKoy(Math.floor(Math.random() * 9));
+    ekranGoster("oyunEkran");
+  }
+
+  // Java'daki "pencereyi kapatınca kaydetme" yerine: OYUNU BİTİR
+  $("bitirBtn").onclick = () => {
+    kayitlar.push({ isim: oyuncuAdi, skor: sayac });
+    sakla();
+    sayac = 0;
+    listeyiCiz();
+    ekranGoster("istatistikEkran");
+  };
+
+  // İSTATİSTİK
+  function listeyiCiz() {
+    const ul = $("liste");
+    ul.innerHTML = "";
+    if (kayitlar.length === 0) {
+      const li = document.createElement("li");
+      li.className = "bos"; li.textContent = "Henüz skor yok.";
+      ul.appendChild(li);
+      return;
+    }
+    kayitlar.forEach(k => {
+      const li = document.createElement("li");
+      li.textContent = k.isim + " - " + k.skor + " köstebek";
+      ul.appendChild(li);
+    });
+  }
+
+  $("silBtn").onclick = () => {
+    const aranan = $("silIsim").value;
+    const indeks = kayitlar.findIndex(k => k.isim === aranan);
+    if (indeks !== -1) {
+      kayitlar.splice(indeks, 1);
+      sakla();
+      listeyiCiz();
+      $("silIsim").value = "";
+      $("silBilgi").textContent = "Silindi: " + (aranan || "(isimsiz)");
+    } else {
+      $("silBilgi").textContent = "Bu isim listede yok.";
+    }
+  };
+  $("geriBtn").onclick = () => { $("silBilgi").textContent = ""; ekranGoster("anaEkran"); };
+</script>
+</body>
+</html>
