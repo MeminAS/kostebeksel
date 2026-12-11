@@ -142,7 +142,10 @@
     sayac++;
     $("skor").textContent = "Skor: " + sayac;
     if (navigator.vibrate) navigator.vibrate(30);
-    kostebekKoy(Math.floor(Math.random() * 9));
+    // Köstebek aynı kareye tekrar çıkmasın: yoksa vuruş algılanmamış gibi görünür
+    let yeni = Math.floor(Math.random() * 8);
+    if (yeni >= i) yeni++;
+    kostebekKoy(yeni);
   }
 
   function oyunuBaslat() {
