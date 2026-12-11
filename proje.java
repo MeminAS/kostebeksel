@@ -1,6 +1,10 @@
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
@@ -34,6 +38,10 @@ class proje extends JFrame {
         metin2.setFont(new Font("Arial", Font.BOLD,15));
         metin2.setOpaque(false);
         metin2.setEditable(false);
+        JLabel kural = new JLabel("Sadece köstebeğe vur! Başka hayvan = kaybedersin");
+        kural.setBounds(10, 145, 280, 20);
+        kural.setFont(new Font("Arial", Font.BOLD, 11));
+        kural.setForeground(Color.RED);
         isim = new JTextField();
         isim.setBounds(50,74,100,21);
         btn = new JButton("OYUNU BAŞLAT");
@@ -76,6 +84,7 @@ class proje extends JFrame {
         add(isim);
         add(metin1);
         add(metin2);
+        add(kural);
     }
     //OYUN KISMI
     void yenipencere1() {
@@ -83,10 +92,12 @@ class proje extends JFrame {
         yeni.setSize(500, 500);
         yeni.setLocationRelativeTo(null);
         yeni.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        boolean[] bitti = {false}; // yanlış hayvana basılınca true olur, skor iki kez kaydedilmez
         //PENCEREYİ KAPATINCA KAYDETME
         yeni.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override
             public void windowClosing(java.awt.event.WindowEvent e) {
+            if (bitti[0]) return;
             isimler.add(oyuncuAdi);
             skorlar.add(sayac);
             sayac = 0;
@@ -122,8 +133,13 @@ class proje extends JFrame {
         izgaraPanel.setLayout(null);
         
         ImageIcon kost = new ImageIcon("images.jpg");
+        // Köstebek olmayan hayvan: buna basınca oyun biter
+        ImageIcon kedi = kediResmi();
         Random rnd = new Random();
         JLabel[] resimler = new JLabel[9];
+        // kostebekYeri[0]: köstebeğin olduğu kare, hayvanVar[i]: o karede başka hayvan var mı
+        int[] kostebekYeri = {-1};
+        boolean[] hayvanVar = new boolean[9];
         for (int i = 0; i < 9; i++) {
             int sutun = i % 3;
             int satir = i / 3;
@@ -137,21 +153,33 @@ class proje extends JFrame {
             resimler[i].addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override
                 public void mousePressed(java.awt.event.MouseEvent e){
-                    if(resimler[index].getIcon() != null){
-                        resimler[index].setIcon(null);
+                    if (bitti[0]) return;
+                    if (hayvanVar[index]) {
+                        // YANLIŞ HAYVAN: oyunu kaybet, skoru kaydet
+                        bitti[0] = true;
+                        isimler.add(oyuncuAdi);
+                        skorlar.add(sayac);
+                        int son = sayac;
+                        sayac = 0;
+                        JOptionPane.showMessageDialog(yeni,
+                                "Yanlış hayvana bastın! Kaybettin.\nSkorun: " + son,
+                                "OYUN BİTTİ", JOptionPane.WARNING_MESSAGE);
+                        yeni.dispose();
+                        return;
+                    }
+                    if (index == kostebekYeri[0]) {
                         sayac++;
                         skor.setText("Skor: " + sayac);
                         // Köstebek aynı kareye tekrar çıkmasın: yoksa vuruş algılanmamış gibi görünür
-                        int yeni = rnd.nextInt(8);
-                        if (yeni >= index) yeni++;
-                        resimler[yeni].setIcon(kost);
+                        int yeniYer = rnd.nextInt(8);
+                        if (yeniYer >= index) yeniYer++;
+                        kostebekKoy(resimler, kost, kedi, kostebekYeri, hayvanVar, yeniYer, rnd);
                     }
                 }
             });
 
         }
-        int baslangic = rnd.nextInt(9);
-        resimler[baslangic].setIcon(kost);
+        kostebekKoy(resimler, kost, kedi, kostebekYeri, hayvanVar, rnd.nextInt(9), rnd);
 
         izgaraPanel.setOpaque(false);
         izgaraPanel.setBounds(140, 130, 220, 220);
@@ -160,6 +188,66 @@ class proje extends JFrame {
         yeni.setVisible(true);
         yeni.setResizable(false);
     }
+    // Köstebeği yerleştirir; skora göre 1-3 tane başka hayvanı da boş karelere koyar
+    void kostebekKoy(JLabel[] resimler, ImageIcon kost, ImageIcon kedi, int[] kostebekYeri,
+                     boolean[] hayvanVar, int yer, Random rnd) {
+        for (int i = 0; i < 9; i++) {
+            resimler[i].setIcon(null);
+            hayvanVar[i] = false;
+        }
+        kostebekYeri[0] = yer;
+        resimler[yer].setIcon(kost);
+        int hayvanSayisi = sayac < 5 ? 1 : (sayac < 15 ? 2 : 3);
+        ArrayList<Integer> boslar = new ArrayList<>();
+        for (int i = 0; i < 9; i++) if (i != yer) boslar.add(i);
+        for (int n = 0; n < hayvanSayisi; n++) {
+            int k = boslar.remove(rnd.nextInt(boslar.size()));
+            hayvanVar[k] = true;
+            resimler[k].setIcon(kedi);
+        }
+    }
+
+    // Ek resim dosyası gerekmesin diye kedi kodla çiziliyor
+    static ImageIcon kediResmi() {
+        BufferedImage img = new BufferedImage(69, 69, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        Color turuncu = new Color(240, 150, 50);
+        // kulaklar
+        g.setColor(turuncu);
+        g.fillPolygon(new int[]{10, 18, 30}, new int[]{30, 6, 20}, 3);
+        g.fillPolygon(new int[]{59, 51, 39}, new int[]{30, 6, 20}, 3);
+        g.setColor(new Color(250, 190, 190));
+        g.fillPolygon(new int[]{15, 19, 26}, new int[]{26, 13, 21}, 3);
+        g.fillPolygon(new int[]{54, 50, 43}, new int[]{26, 13, 21}, 3);
+        // kafa
+        g.setColor(turuncu);
+        g.fillOval(8, 16, 53, 47);
+        g.setColor(Color.BLACK);
+        g.setStroke(new BasicStroke(1.5f));
+        g.drawOval(8, 16, 53, 47);
+        // gözler
+        g.setColor(new Color(90, 200, 90));
+        g.fillOval(20, 30, 10, 12);
+        g.fillOval(39, 30, 10, 12);
+        g.setColor(Color.BLACK);
+        g.fillOval(24, 32, 3, 9);
+        g.fillOval(43, 32, 3, 9);
+        // burun ve ağız
+        g.setColor(new Color(230, 90, 120));
+        g.fillPolygon(new int[]{31, 38, 34}, new int[]{46, 46, 50}, 3);
+        g.setColor(Color.BLACK);
+        g.drawLine(34, 50, 30, 54);
+        g.drawLine(34, 50, 38, 54);
+        // bıyıklar
+        g.drawLine(26, 49, 6, 45);
+        g.drawLine(26, 51, 6, 53);
+        g.drawLine(42, 49, 63, 45);
+        g.drawLine(42, 51, 63, 53);
+        g.dispose();
+        return new ImageIcon(img);
+    }
+
     //İSTATİSTİk
     void yenipencere2() {
         JFrame ist = new JFrame("İSTATİSTİK EKRANI");
