@@ -1,5 +1,9 @@
 # Köstebek Oyunu 🐹
 
+### ▶️ [OYNA: meminas.github.io/kostebeksel](https://meminas.github.io/kostebeksel/)
+
+Telefonda veya bilgisayarda tarayıcıdan hemen oyna, kurulum gerekmez.
+
 Java (Swing) ile yapılmış basit bir "köstebek vurma" tarzı mini oyun. Ana ekrandan isim girip oyunu başlatabilir, 3x3'lük bir ızgarada rastgele beliren köstebeğe tıklayarak skor toplayabilir ve istatistik ekranından geçmiş skorları görebilirsin.
 
 ## 🌐 Web / Telefon Sürümü
