@@ -1,6 +1,19 @@
 # Köstebek Oyunu 🐹
 
+### ▶️ [OYNA: meminas.github.io/kostebeksel](https://meminas.github.io/kostebeksel/)
+
+Telefonda veya bilgisayarda tarayıcıdan hemen oyna, kurulum gerekmez.
+
 Java (Swing) ile yapılmış basit bir "köstebek vurma" tarzı mini oyun. Ana ekrandan isim girip oyunu başlatabilir, 3x3'lük bir ızgarada rastgele beliren köstebeğe tıklayarak skor toplayabilir ve istatistik ekranından geçmiş skorları görebilirsin.
+
+## 🌐 Web / Telefon Sürümü
+
+`docs/` klasöründe oyunun HTML/JavaScript sürümü var. Telefonda ve bilgisayarda tarayıcıdan oynanır, kurulum gerekmez.
+
+- **Yerelde:** `docs/index.html` dosyasını tarayıcıda aç.
+- **İnternette (GitHub Pages):** Depo ayarlarında *Settings → Pages → Branch: `main`, klasör: `/docs`* seç ve kaydet. Birkaç dakika sonra oyun `https://meminas.github.io/kostebeksel/` adresinde açılır.
+
+Masaüstü sürümünden farklar: oyun pencere kapatılarak değil **OYUNU BİTİR** butonuyla bitirilir, skorlar tarayıcıda saklandığı için sayfa kapansa da kaybolmaz.
 
 ## Nasıl Çalıştırılır
 
